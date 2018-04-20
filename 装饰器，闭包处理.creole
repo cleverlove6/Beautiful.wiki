@@ -1,0 +1,176 @@
+4-20装饰器
+装饰器改变外部变量
+def line(k,b):
+    def inner(x):
+        # 现在想修改k值
+        nonlocal k
+        k += 1
+        print("y = %d"%(k*x + b))
+    return inner
+line1 = line(1,1)
+line1(10)
+-------------------------------------------------------------------------------------------------------------------------------
+分析代码的作用
+def make_avg():
+    data = list()
+    def addnumber(values):
+        data.append(values)
+        total = sum(data)
+        return total / len(data)
+    return addnumber
+mavg = make_avg()
+print(mavg(100))
+print(mavg(200))
+-------------------------------------------------------------------------------------------------------------------------------
+函数概念深化装饰器
+# 装饰器的本质，
+def foo():
+    print('in foo')
+foo()
+# 函数名是一个指向了函数代码空间的对象，这个对象也可以只想别的代码空间
+foo = lambda x:x+1# 指向了一个新的函数代码空间，需要传入参数
+print(foo(99))
+-------------------------------------------------------------------------------------------------------------------------------
+装饰器
+# 遵循开放封闭原则，已经实现功能不能被修改，可以扩展
+# 封闭：以实现的功能代码块  开放：对扩展开发
+# 通过想调用验证的功能，把函数放到闭包内部，当进行验证开始执行函数，
+# 不会有返回值，开辟一个新的函数空间，函数的引用传入到验证功能内部，
+# 底层的功能是不能一直改变的，所以验证调用底层的功能，函数里面收到了底层的调用函数，可以执行
+def yanzheng(func):# func = f1  fi和func都只想了，f1开辟的函数空间
+    def inner():# 有对象指向了inner   需要验证，把inner返回到f2
+        print("验证1")
+        print("验证2")
+        print("验证3")
+        func()
+        # 把函数的引用传入到内函数里面，在外面调用
+    return inner
+def f1():
+    print("in f1")
+f1 = yanzheng(f1)# 调用的时候把f1传入到func，调用
+f1()
+# 23行的动作就是装饰
+-------------------------------------------------------------------------------------------------------------------------------
+装饰器语法
+def yanzheng(func):
+    # 装饰器函数，满足闭包的记本语法结构，只有一个参数被装饰的函数的引用
+    def inner():
+        print("验证1")
+        print("验证2")
+        print("验证3")
+        func()
+    return inner
+@yanzheng
+# 使用的函数名 函数对底层函数进行装饰
+# @装饰器名称
+def f1():
+    print("in f1")
+f1()
+-------------------------------------------------------------------------------------------------------------------------------
+装饰器时间统计
+import time
+def gettime(func):
+    """统计函数运行时间"""
+    def inner():
+        begin = time.time()
+        func()
+        end = time.time()
+        print("运行的时间是%f秒"%(end-begin))
+    return inner
+@gettime
+def f1():
+    print("in f1")
+    for i in range(3):
+        time.sleep(1)
+@gettime
+def run():
+    time.sleep(1)
+    print("hahah")
+f1()
+run()
+-------------------------------------------------------------------------------------------------------------------------------
+装饰器带有参数
+import time
+def gettime(func):
+    """统计函数运行时间"""
+    def inner(*args,**kwargs):
+        begin = time.time()
+        func(*args,**kwargs)
+        end = time.time()
+        print("运行的时间是%f秒"%(end-begin))
+    return inner
+@gettime
+def f1(number1):
+    print("in f1 %d"%number1)
+    for i in range(3):
+        time.sleep(1)
+@gettime
+def run(number2,number3):
+    time.sleep(1)
+    print("hahah  %d"%(number2+number3))
+f1(100)
+run(100,200)
+-------------------------------------------------------------------------------------------------------------------------------
+带有返回值
+import time
+def gettime(func):
+    """统计函数运行时间"""
+    def inner(*args,**kwargs):
+        begin = time.time()
+        # 接受所有位置参数以及关键字参数，原封不动传给func
+        # 在调用完成被修改的函数功能之后，暂时保存返回值，带整体完成后返回
+        ret = func(*args,**kwargs)
+        end = time.time()
+        print("运行的时间是%f秒"%(end-begin))
+        return ret
+    return inner
+@gettime
+def f1(number1):
+    print("in f1 %d"%number1)
+    for i in range(3):
+        time.sleep(1)
+    return 520   # 本身return是没有返回值，在这里返回
+                # 是None 调用函数的地方是inner里面的func
+                # 应该在func里面获得返回值
+@gettime
+def run(number2,number3):
+    time.sleep(1)
+    print("hahah  %d"%(number2+number3))
+    return 10086
+print(f1(100))
+print(run(100,200))
+-------------------------------------------------------------------------------------------------------------------------------
+多参数的装饰器，装饰器工厂
+# 装饰器工厂，
+import time
+def get_run_time(flag):# 主要的作用是让内函数可以调用外部函数的环境变量
+    def gettime(func):
+        """统计函数运行时间"""
+        def inner(*args,**kwargs):
+            begin = time.time()
+            # 接受所有位置参数以及关键字参数，原封不动传给func
+            # 在调用完成被修改的函数功能之后，暂时保存返回值，带整体完成后返回
+            ret = func(*args,**kwargs)
+            end = time.time()
+            if flag == 1:
+                print("运行的时间是%f秒" % int((end - begin)))
+            else:
+                print("运行的时间是%f秒"%(end-begin))
+            return ret
+        return inner
+    return gettime
+@get_run_time(1)
+def f1(number1):
+    print("in f1 %d"%number1)
+    for i in range(3):
+        time.sleep(1)
+    return 520   # 本身return是没有返回值，在这里返回
+                # 是None 调用函数的地方是inner里面的func
+                # 应该在func里面获得返回值
+# @get_run_time()
+# def run(number2,number3):
+#     time.sleep(1)
+#     print("hahah  %d"%(number2+number3))
+#     return 10086
+print(f1(100))
+# print(run(100,200))
